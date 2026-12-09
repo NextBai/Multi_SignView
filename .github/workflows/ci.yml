@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: 特徵完整性工具測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 特徵檔很大；工具測試用合成資料，不需要真的拉下來。
+          lfs: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝最小依賴
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest numpy
+
+      - name: 語法編譯檢查
+        run: python -m compileall -q tools tests
+
+      - name: 工具測試
+        run: python -m pytest tests -q
+
+      # 只報告、不讓 CI 紅燈：目前倉庫裡仍有未解析的 LFS pointer，
+      # 要修掉需要另一批工作（補 .gitattributes 或改存真實陣列）。
+      - name: 特徵樹摘要（僅報告）
+        run: python tools/verify_features.py || true
